@@ -2,167 +2,291 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Наш личный звонок</title>
-  <!-- Подключаем PeerJS -->
-  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Наш звонок</title>
   <style>
     :root {
-      --bg: #0f1117;
-      --panel: #1a1d27;
-      --border: #2a2f3d;
+      --bg: #0b0d12;
+      --surface: #161922;
+      --surface-light: #222736;
+      --border: #2c3244;
       --accent: #6c5ce7;
-      --accent-hover: #5b4bc4;
-      --danger: #e17055;
-      --success: #00b894;
+      --accent-hover: #5a4bd1;
+      --danger: #ff5e57;
+      --success: #0be881;
       --text: #f5f6fa;
-      --muted: #8395a7;
+      --muted: #808e9b;
     }
 
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
-    body { background: var(--bg); color: var(--text); height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
 
-    /* Верхняя панель подключения */
-    header {
-      background: var(--panel);
-      border-bottom: 1px solid var(--border);
-      padding: 12px 20px;
+    body {
+      background: var(--bg);
+      color: var(--text);
+      height: 100dvh; /* Динамическая высота для мобильных браузеров */
       display: flex;
-      flex-wrap: wrap;
-      gap: 12px;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* Экран входа в комнату */
+    .lobby {
+      position: fixed;
+      inset: 0;
+      background: var(--bg);
+      z-index: 50;
+      display: flex;
+      flex-direction: column;
       align-items: center;
-      justify-content: space-between;
+      justify-content: center;
+      padding: 24px;
+      text-align: center;
     }
-
-    .id-box { display: flex; align-items: center; gap: 8px; font-size: 14px; }
-    .badge {
-      background: #252936;
-      padding: 6px 10px;
-      border-radius: 6px;
-      font-family: monospace;
-      font-size: 14px;
-      color: var(--success);
+    .lobby.hidden { display: none; }
+    .lobby-card {
+      background: var(--surface);
       border: 1px solid var(--border);
-      user-select: all;
+      border-radius: 20px;
+      padding: 28px 24px;
+      width: 100%;
+      max-width: 380px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      box-shadow: 0 12px 32px rgba(0,0,0,0.4);
     }
-
-    .connect-box { display: flex; gap: 8px; align-items: center; }
-    input {
-      background: #12141c;
+    .lobby h1 { font-size: 22px; font-weight: 700; }
+    .lobby p { font-size: 14px; color: var(--muted); line-height: 1.4; }
+    .lobby input {
+      width: 100%;
+      background: var(--bg);
       border: 1px solid var(--border);
       color: var(--text);
-      padding: 8px 12px;
-      border-radius: 6px;
+      padding: 14px 16px;
+      border-radius: 12px;
+      font-size: 16px;
+      text-align: center;
       outline: none;
-      font-size: 14px;
     }
-    input:focus { border-color: var(--accent); }
-
-    button {
+    .lobby input:focus { border-color: var(--accent); }
+    .btn-primary {
       background: var(--accent);
-      color: white;
+      color: #fff;
       border: none;
-      padding: 8px 14px;
-      border-radius: 6px;
+      padding: 14px;
+      border-radius: 12px;
+      font-size: 16px;
+      font-weight: 600;
       cursor: pointer;
-      font-weight: 500;
-      font-size: 14px;
       transition: 0.15s;
     }
-    button:hover { background: var(--accent-hover); }
-    button:disabled { opacity: 0.45; cursor: not-allowed; }
-    button.secondary { background: #2d3242; }
-    button.secondary:hover { background: #3a4054; }
-    button.danger { background: var(--danger); }
-    button.active-toggle { background: var(--success); color: #0b1a14; }
+    .btn-primary:active { transform: scale(0.98); }
 
-    /* Основная рабочая зона */
-    main {
-      flex: 1;
-      display: grid;
-      grid-template-columns: 1fr 320px;
-      overflow: hidden;
-    }
-
-    @media (max-width: 800px) {
-      main { grid-template-columns: 1fr; grid-template-rows: 1fr 240px; }
-    }
-
-    /* Сетка видео */
-    .video-area {
-      position: relative;
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-      gap: 12px;
-      padding: 16px;
+    /* Верхняя плашка статуса */
+    header {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      right: 12px;
+      z-index: 20;
+      display: flex;
+      justify-content: space-between;
       align-items: center;
-      justify-items: center;
-      background: #0a0c10;
+      pointer-events: none;
     }
 
-    .video-card {
+    .pill {
+      pointer-events: auto;
+      background: rgba(22, 25, 34, 0.82);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      padding: 8px 14px;
+      border-radius: 99px;
+      font-size: 13px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #ffa801;
+      transition: 0.3s;
+    }
+    .dot.online { background: var(--success); box-shadow: 0 0 8px var(--success); }
+
+    /* Зона видео (на весь экран) */
+    .stage {
       position: relative;
+      flex: 1;
       width: 100%;
       height: 100%;
-      max-height: 75vh;
-      background: #151821;
-      border-radius: 12px;
-      overflow: hidden;
-      border: 1px solid var(--border);
+      background: #000;
       display: flex;
       align-items: center;
       justify-content: center;
     }
 
-    video {
+    #remoteVideo {
       width: 100%;
       height: 100%;
       object-fit: contain;
-      background: #000;
     }
 
-    #localVideo { transform: scaleX(-1); } /* Зеркалим свою камеру */
-    #localVideo.screen-mode { transform: none; } /* Экран не зеркалим */
-
-    .video-label {
+    .placeholder-text {
       position: absolute;
-      bottom: 10px;
-      left: 12px;
-      background: rgba(0, 0, 0, 0.65);
-      padding: 4px 10px;
-      border-radius: 6px;
-      font-size: 12px;
-      backdrop-filter: blur(4px);
+      color: var(--muted);
+      font-size: 15px;
+      text-align: center;
+      padding: 0 24px;
+      pointer-events: none;
     }
 
-    /* Чат */
-    .chat-panel {
-      background: var(--panel);
-      border-left: 1px solid var(--border);
+    /* Плавающее окно своего видео (PiP) */
+    .pip-wrapper {
+      position: absolute;
+      bottom: 92px;
+      right: 16px;
+      width: 110px;
+      height: 155px;
+      border-radius: 14px;
+      overflow: hidden;
+      background: var(--surface);
+      border: 2px solid rgba(255, 255, 255, 0.15);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
+      z-index: 15;
+      transition: all 0.25s ease;
+    }
+
+    @media (min-width: 768px) {
+      .pip-wrapper { width: 220px; height: 140px; bottom: 96px; right: 24px; }
+    }
+
+    #localVideo {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transform: scaleX(-1);
+    }
+    #localVideo.no-mirror { transform: none; object-fit: contain; }
+
+    /* Нижняя панель кнопок */
+    .controls {
+      position: absolute;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 25;
+      display: flex;
+      gap: 12px;
+      background: rgba(22, 25, 34, 0.88);
+      backdrop-filter: blur(12px);
+      padding: 10px 16px;
+      border-radius: 99px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .ctrl-btn {
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      border: none;
+      background: var(--surface-light);
+      color: var(--text);
+      font-size: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      position: relative;
+      transition: 0.15s;
+    }
+    .ctrl-btn:active { transform: scale(0.92); }
+    .ctrl-btn.off { background: var(--danger); color: #fff; }
+    .ctrl-btn.active { background: var(--success); color: #0b0d12; }
+    .ctrl-btn.hangup { background: var(--danger); color: #fff; }
+
+    /* Индикатор непрочитанных сообщений */
+    .unread-badge {
+      position: absolute;
+      top: -2px;
+      right: -2px;
+      width: 14px;
+      height: 14px;
+      background: var(--danger);
+      border-radius: 50%;
+      border: 2px solid var(--surface);
+      display: none;
+    }
+    .unread-badge.show { display: block; }
+
+    /* Выдвижной чат поверх экрана */
+    .chat-drawer {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 60dvh;
+      max-height: 460px;
+      background: var(--surface);
+      border-top-left-radius: 20px;
+      border-top-right-radius: 20px;
+      border-top: 1px solid var(--border);
+      z-index: 40;
       display: flex;
       flex-direction: column;
-      height: 100%;
-      overflow: hidden;
+      transform: translateY(105%);
+      transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
+      box-shadow: 0 -10px 30px rgba(0,0,0,0.5);
     }
 
-    .chat-header {
-      padding: 12px 16px;
+    @media (min-width: 768px) {
+      .chat-drawer {
+        left: auto;
+        right: 20px;
+        bottom: 92px;
+        width: 340px;
+        height: 420px;
+        border-radius: 16px;
+        border: 1px solid var(--border);
+        transform: translateY(20px);
+        opacity: 0;
+        pointer-events: none;
+      }
+      .chat-drawer.open {
+        transform: translateY(0);
+        opacity: 1;
+        pointer-events: auto;
+      }
+    }
+
+    .chat-drawer.open { transform: translateY(0); }
+
+    .chat-head {
+      padding: 14px 18px;
       border-bottom: 1px solid var(--border);
-      font-weight: 600;
-      font-size: 14px;
       display: flex;
       justify-content: space-between;
+      align-items: center;
+      font-weight: 600;
+      font-size: 15px;
     }
-
-    .status-dot {
-      display: inline-block;
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      background: var(--muted);
-      margin-right: 6px;
+    .close-chat {
+      background: none;
+      border: none;
+      color: var(--muted);
+      font-size: 22px;
+      cursor: pointer;
+      padding: 0 4px;
     }
-    .status-dot.online { background: var(--success); }
 
     .messages {
       flex: 1;
@@ -172,309 +296,372 @@
       flex-direction: column;
       gap: 8px;
     }
-
     .msg {
-      max-width: 85%;
-      padding: 8px 12px;
-      border-radius: 10px;
+      max-width: 82%;
+      padding: 9px 13px;
+      border-radius: 14px;
       font-size: 14px;
       line-height: 1.4;
-      word-wrap: break-word;
+      word-break: break-word;
     }
-    .msg.me { align-self: flex-end; background: var(--accent); color: white; }
-    .msg.peer { align-self: flex-start; background: #262b38; color: var(--text); }
-    .msg.sys { align-self: center; background: transparent; color: var(--muted); font-size: 12px; }
+    .msg.me { align-self: flex-end; background: var(--accent); color: #fff; border-bottom-right-radius: 4px; }
+    .msg.peer { align-self: flex-start; background: var(--surface-light); color: var(--text); border-bottom-left-radius: 4px; }
+    .msg.sys { align-self: center; font-size: 12px; color: var(--muted); text-align: center; }
 
-    .chat-input {
-      padding: 10px;
+    .chat-form {
+      padding: 10px 12px;
+      padding-bottom: max(10px, env(safe-area-inset-bottom));
       border-top: 1px solid var(--border);
       display: flex;
-      gap: 6px;
+      gap: 8px;
     }
-    .chat-input input { flex: 1; }
-
-    /* Нижняя панель управления */
-    footer {
-      background: var(--panel);
-      border-top: 1px solid var(--border);
-      padding: 12px;
-      display: flex;
-      justify-content: center;
-      gap: 12px;
+    .chat-form input {
+      flex: 1;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 10px 14px;
+      border-radius: 99px;
+      font-size: 15px;
+      outline: none;
+    }
+    .chat-form button {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      font-size: 16px;
+      cursor: pointer;
     }
   </style>
 </head>
 <body>
 
-  <header>
-    <div class="id-box">
-      <span>Твой ID:</span>
-      <span class="badge" id="myId">Подключение...</span>
-      <button class="secondary" id="copyBtn" title="Скопировать ID">Копировать</button>
+  <!-- Экран входа -->
+  <div class="lobby" id="lobby">
+    <div class="lobby-card">
+      <h1>Личный звонок</h1>
+      <p>Придумай секретное название комнаты. Оба введите одинаковое слово — соединение установится само.</p>
+      <input type="text" id="roomInput" placeholder="Например: slava-ksyu-2026" autocomplete="off" />
+      <button class="btn-primary" id="joinBtn">Войти в комнату</button>
     </div>
+  </div>
 
-    <div class="connect-box">
-      <input type="text" id="remoteIdInput" placeholder="Вставь ID собеседника..." />
-      <button id="callBtn" disabled>Позвонить</button>
-      <button id="hangupBtn" class="danger" disabled>Сбросить</button>
+  <!-- Верхний статус -->
+  <header>
+    <div class="pill">
+      <span class="dot" id="statusDot"></span>
+      <span id="statusText">Поиск собеседника...</span>
     </div>
+    <button class="pill" id="shareLinkBtn" style="color: var(--text); cursor: pointer;">🔗 Ссылка</button>
   </header>
 
-  <main>
-    <div class="video-area">
-      <div class="video-card">
-        <video id="localVideo" autoplay muted playsinline></video>
-        <div class="video-label">Ты</div>
-      </div>
-      <div class="video-card">
-        <video id="remoteVideo" autoplay playsinline></video>
-        <div class="video-label">Собеседник</div>
-      </div>
-    </div>
+  <!-- Видео -->
+  <main class="stage">
+    <div class="placeholder-text" id="waitHint">Ожидание подключения второго участника...<br><small>Отправь ссылку сверху, чтобы зайти в один клик</small></div>
+    <video id="remoteVideo" autoplay playsinline></video>
 
-    <aside class="chat-panel">
-      <div class="chat-header">
-        <span><span class="status-dot" id="statusDot"></span>Чат</span>
-        <span id="connStatus" style="color: var(--muted); font-weight: 400;">Не в сети</span>
-      </div>
-      <div class="messages" id="messages"></div>
-      <form class="chat-input" id="chatForm">
-        <input type="text" id="msgInput" placeholder="Написать сообщение..." autocomplete="off" />
-        <button type="submit">➤</button>
-      </form>
-    </aside>
+    <div class="pip-wrapper">
+      <video id="localVideo" autoplay muted playsinline></video>
+    </div>
   </main>
 
-  <footer>
-    <button id="toggleMicBtn" class="secondary">🎤 Микрофон: ВКЛ</button>
-    <button id="toggleCamBtn" class="secondary">📷 Камера: ВКЛ</button>
-    <button id="shareScreenBtn" class="secondary">🖥️ Поделиться экраном</button>
-  </footer>
+  <!-- Нижние кнопки -->
+  <nav class="controls">
+    <button class="ctrl-btn" id="micBtn" title="Микрофон">🎤</button>
+    <button class="ctrl-btn" id="camBtn" title="Камера">📷</button>
+    <button class="ctrl-btn" id="flipBtn" title="Переключить камеру (телефон)" style="display: none;">🔄</button>
+    <button class="ctrl-btn" id="screenBtn" title="Демонстрация экрана">🖥️</button>
+    <button class="ctrl-btn" id="chatBtn" title="Чат">
+      💬
+      <span class="unread-badge" id="unreadBadge"></span>
+    </button>
+    <button class="ctrl-btn hangup" id="leaveBtn" title="Выйти">📞</button>
+  </nav>
 
-  <script>
-    // Элементы интерфейса
-    const myIdEl = document.getElementById('myId');
-    const copyBtn = document.getElementById('copyBtn');
-    const remoteIdInput = document.getElementById('remoteIdInput');
-    const callBtn = document.getElementById('callBtn');
-    const hangupBtn = document.getElementById('hangupBtn');
+  <!-- Чат -->
+  <aside class="chat-drawer" id="chatDrawer">
+    <div class="chat-head">
+      <span>Чат комнаты</span>
+      <button class="close-chat" id="closeChatBtn">✕</button>
+    </div>
+    <div class="messages" id="messages"></div>
+    <form class="chat-form" id="chatForm">
+      <input type="text" id="msgInput" placeholder="Сообщение..." autocomplete="off" />
+      <button type="submit">➤</button>
+    </form>
+  </aside>
+
+  <script type="module">
+    // Подключаем Trystero (работает через публичные MQTT-брокеры без своего сервера)
+    import { joinRoom } from 'https://esm.run/trystero/mqtt';
+
+    const lobby = document.getElementById('lobby');
+    const roomInput = document.getElementById('roomInput');
+    const joinBtn = document.getElementById('joinBtn');
+    const statusDot = document.getElementById('statusDot');
+    const statusText = document.getElementById('statusText');
+    const shareLinkBtn = document.getElementById('shareLinkBtn');
+    const waitHint = document.getElementById('waitHint');
+
     const localVideo = document.getElementById('localVideo');
     const remoteVideo = document.getElementById('remoteVideo');
+
+    const micBtn = document.getElementById('micBtn');
+    const camBtn = document.getElementById('camBtn');
+    const flipBtn = document.getElementById('flipBtn');
+    const screenBtn = document.getElementById('screenBtn');
+    const chatBtn = document.getElementById('chatBtn');
+    const leaveBtn = document.getElementById('leaveBtn');
+
+    const chatDrawer = document.getElementById('chatDrawer');
+    const closeChatBtn = document.getElementById('closeChatBtn');
+    const unreadBadge = document.getElementById('unreadBadge');
     const messagesEl = document.getElementById('messages');
     const chatForm = document.getElementById('chatForm');
     const msgInput = document.getElementById('msgInput');
-    const statusDot = document.getElementById('statusDot');
-    const connStatus = document.getElementById('connStatus');
 
-    const toggleMicBtn = document.getElementById('toggleMicBtn');
-    const toggleCamBtn = document.getElementById('toggleCamBtn');
-    const shareScreenBtn = document.getElementById('shareScreenBtn');
-
-    // Состояние приложения
-    let peer = null;
+    let room = null;
     let localStream = null;
     let screenStream = null;
-    let currentCall = null;
-    let dataConn = null;
+    let sendChat = null;
     let isSharingScreen = false;
+    let facingMode = 'user'; // user (фронталка) или environment (основная)
+    let currentPeerId = null;
 
-    // 1. Запуск камеры и микрофона
-    async function initMedia() {
-      try {
-        localStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
-        localVideo.srcObject = localStream;
-      } catch (err) {
-        addSystemMsg('Не удалось получить доступ к камере/микрофону: ' + err.message);
-      }
+    // Бесплатные STUN + TURN серверы (чтобы пробивать мобильный интернет 4G/5G)
+    const rtcConfig = {
+      iceServers: [
+        { urls: 'stun:stun.l.google.com:19302' },
+        { urls: 'stun:stun1.l.google.com:19302' },
+        {
+          urls: 'turn:openrelay.metered.ca:80',
+          username: 'openrelayproject',
+          credential: 'openrelayproject'
+        },
+        {
+          urls: 'turn:openrelay.metered.ca:443',
+          username: 'openrelayproject',
+          credential: 'openrelayproject'
+        }
+      ]
+    };
+
+    // Если в URL уже есть #название-комнаты, подставляем сразу
+    if (location.hash.length > 1) {
+      roomInput.value = decodeURIComponent(location.hash.slice(1));
     }
 
-    // 2. Инициализация PeerJS (подключение к бесплатному сигналинг-серверу)
-    function initPeer() {
-      peer = new Peer({
-        config: {
-          iceServers: [
-            { urls: 'stun:stun.l.google.com:19302' },
-            { urls: 'stun:stun1.l.google.com:19302' }
-          ]
+    // Проверка поддержки демонстрации экрана (на многих телефонах её нет в браузере)
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
+      screenBtn.style.display = 'none';
+    }
+
+    // Показываем кнопку переключения камеры на мобильных устройствах
+    if (/Android|iPhone|iPad/i.test(navigator.userAgent)) {
+      flipBtn.style.display = 'flex';
+    }
+
+    // Безопасное получение камеры и микрофона (не ломается, если нет камеры)
+    async function startMedia(cameraFacing = 'user') {
+      if (localStream) {
+        localStream.getTracks().forEach(t => t.stop());
+      }
+      try {
+        localStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: cameraFacing, width: { ideal: 1280 }, height: { ideal: 720 } },
+          audio: { echoCancellation: true, noiseSuppression: true }
+        });
+      } catch (e) {
+        // Если камеры нет (например, на ПК), пробуем взять только микрофон
+        try {
+          localStream = await navigator.mediaDevices.getUserMedia({ video: false, audio: true });
+          camBtn.classList.add('off');
+          camBtn.textContent = '🚫';
+          addSysMsg('Камера не найдена, включён только микрофон.');
+        } catch (err) {
+          addSysMsg('Нет доступа к камере и микрофону. Вы в режиме зрителя.');
+          localStream = null;
+        }
+      }
+
+      if (localStream) {
+        localVideo.srcObject = localStream;
+      }
+      return localStream;
+    }
+
+    // Вход в комнату
+    async function enterRoom(roomName) {
+      const cleanName = roomName.trim().toLowerCase();
+      if (!cleanName) return;
+
+      location.hash = encodeURIComponent(cleanName);
+      lobby.classList.add('hidden');
+
+      // 1. Запускаем сеть сразу (не ждём камеру, чтобы не было бесконечной загрузки)
+      room = joinRoom({ appId: 'slava-private-call-v1', rtcConfig }, cleanName);
+      const [sendMsg, getMsg] = room.makeAction('chat');
+      sendChat = sendMsg;
+
+      // 2. Получаем медиапоток и отдаём в комнату
+      await startMedia(facingMode);
+      if (localStream) {
+        room.addStream(localStream);
+      }
+
+      // События подключения собеседника
+      room.onPeerJoin(peerId => {
+        currentPeerId = peerId;
+        statusDot.classList.add('online');
+        statusText.textContent = 'На связи';
+        waitHint.style.display = 'none';
+        addSysMsg('Собеседник подключился!');
+        if (localStream && !isSharingScreen) room.addStream(localStream, peerId);
+        if (screenStream && isSharingScreen) room.addStream(screenStream, peerId);
+      });
+
+      room.onPeerLeave(peerId => {
+        if (peerId === currentPeerId) {
+          currentPeerId = null;
+          statusDot.classList.remove('online');
+          statusText.textContent = 'Собеседник вышел';
+          waitHint.style.display = 'block';
+          remoteVideo.srcObject = null;
+          addSysMsg('Собеседник отключился.');
         }
       });
 
-      peer.on('open', (id) => {
-        myIdEl.textContent = id;
-        callBtn.disabled = false;
-        addSystemMsg('Готов к звонку. Отправь свой ID или введи чужой.');
+      // Получение видео/аудио собеседника
+      room.onPeerStream((stream, peerId) => {
+        remoteVideo.srcObject = stream;
+        waitHint.style.display = 'none';
       });
 
-      // Входящий звонок
-      peer.on('call', (call) => {
-        addSystemMsg('Входящий звонок...');
-        call.answer(getActiveStream());
-        setupCallEvents(call);
-      });
-
-      // Входящий канал данных (чат)
-      peer.on('connection', (conn) => {
-        setupDataEvents(conn);
-      });
-
-      peer.on('error', (err) => {
-        addSystemMsg('Ошибка соединения: ' + err.type);
+      // Получение сообщений чата
+      getMsg((text) => {
+        addMsg(text, 'peer');
+        if (!chatDrawer.classList.contains('open')) {
+          unreadBadge.classList.add('show');
+        }
       });
     }
 
-    // Возвращает текущий активный видеопоток (экран или камера)
-    function getActiveStream() {
-      return isSharingScreen && screenStream ? screenStream : localStream;
-    }
-
-    // 3. Исходящий звонок
-    callBtn.addEventListener('click', () => {
-      const targetId = remoteIdInput.value.trim();
-      if (!targetId) return;
-
-      addSystemMsg('Звоним...');
-      const call = peer.call(targetId, getActiveStream());
-      setupCallEvents(call);
-
-      const conn = peer.connect(targetId);
-      setupDataEvents(conn);
+    joinBtn.addEventListener('click', () => enterRoom(roomInput.value));
+    roomInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') enterRoom(roomInput.value);
     });
 
-    // Обработка медиа-потока звонка
-    function setupCallEvents(call) {
-      if (currentCall) currentCall.close();
-      currentCall = call;
-      hangupBtn.disabled = false;
-      callBtn.disabled = true;
-
-      call.on('stream', (remoteStream) => {
-        remoteVideo.srcObject = remoteStream;
-        setOnlineStatus(true);
-      });
-
-      call.on('close', endCall);
-      call.on('error', endCall);
-    }
-
-    // Обработка текстового чата (DataChannel)
-    function setupDataEvents(conn) {
-      dataConn = conn;
-      conn.on('open', () => {
-        setOnlineStatus(true);
-        addSystemMsg('Чат подключён!');
-      });
-
-      conn.on('data', (data) => {
-        if (data.type === 'chat') {
-          addMessage(data.text, 'peer');
-        }
-      });
-
-      conn.on('close', () => setOnlineStatus(false));
-    }
-
-    // Завершение звонка
-    function endCall() {
-      if (currentCall) {
-        currentCall.close();
-        currentCall = null;
+    // Копирование готовой ссылки на комнату
+    shareLinkBtn.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(location.href);
+        shareLinkBtn.textContent = '✅ Скопировано';
+        setTimeout(() => shareLinkBtn.textContent = '🔗 Ссылка', 2000);
+      } catch {
+        prompt('Скопируй ссылку вручную:', location.href);
       }
-      remoteVideo.srcObject = null;
-      hangupBtn.disabled = true;
-      callBtn.disabled = false;
-      setOnlineStatus(false);
-      addSystemMsg('Звонок завершён.');
-    }
+    });
 
-    hangupBtn.addEventListener('click', endCall);
+    // Микрофон
+    micBtn.addEventListener('click', () => {
+      if (!localStream) return;
+      const track = localStream.getAudioTracks()[0];
+      if (track) {
+        track.enabled = !track.enabled;
+        micBtn.classList.toggle('off', !track.enabled);
+        micBtn.textContent = track.enabled ? '🎤' : '🔇';
+      }
+    });
 
-    // 4. Демонстрация экрана (с подменой видеотрека на лету)
-    shareScreenBtn.addEventListener('click', async () => {
+    // Камера
+    camBtn.addEventListener('click', () => {
+      if (!localStream) return;
+      const track = localStream.getVideoTracks()[0];
+      if (track) {
+        track.enabled = !track.enabled;
+        camBtn.classList.toggle('off', !track.enabled);
+        camBtn.textContent = track.enabled ? '📷' : '🚫';
+      }
+    });
+
+    // Переключение камеры на телефоне (фронтальная <-> задняя)
+    flipBtn.addEventListener('click', async () => {
+      if (isSharingScreen) return;
+      const oldStream = localStream;
+      facingMode = facingMode === 'user' ? 'environment' : 'user';
+      localVideo.classList.toggle('no-mirror', facingMode === 'environment');
+
+      const newStream = await startMedia(facingMode);
+      if (room && newStream) {
+        if (oldStream) room.removeStream(oldStream);
+        room.addStream(newStream);
+      }
+    });
+
+    // Демонстрация экрана
+    screenBtn.addEventListener('click', async () => {
       if (!isSharingScreen) {
         try {
           screenStream = await navigator.mediaDevices.getDisplayMedia({
-            video: true,
-            audio: true // Позволяет делиться звуком вкладки (например, фильма или видео)
+            video: { frameRate: 30 },
+            audio: true
           });
 
-          const screenVideoTrack = screenStream.getVideoTracks()[0];
-          replaceVideoTrack(screenVideoTrack);
+          if (room) {
+            if (localStream) room.removeStream(localStream);
+            room.addStream(screenStream);
+          }
 
           localVideo.srcObject = screenStream;
-          localVideo.classList.add('screen-mode');
+          localVideo.classList.add('no-mirror');
           isSharingScreen = true;
-          shareScreenBtn.textContent = '🛑 Остановить экран';
-          shareScreenBtn.classList.add('active-toggle');
+          screenBtn.classList.add('active');
 
-          // Если пользователь нажал «Закрыть доступ» в системной плашке браузера
-          screenVideoTrack.onended = stopScreenShare;
-        } catch (err) {
-          addSystemMsg('Демонстрация экрана отменена.');
+          screenStream.getVideoTracks()[0].onended = stopScreen;
+        } catch (e) {
+          // Пользователь закрыл окно выбора экрана
         }
       } else {
-        stopScreenShare();
+        stopScreen();
       }
     });
 
-    function stopScreenShare() {
+    function stopScreen() {
       if (!isSharingScreen) return;
       if (screenStream) {
+        if (room) room.removeStream(screenStream);
         screenStream.getTracks().forEach(t => t.stop());
+        screenStream = null;
       }
-      const camTrack = localStream.getVideoTracks()[0];
-      replaceVideoTrack(camTrack);
-
+      if (room && localStream) {
+        room.addStream(localStream);
+      }
       localVideo.srcObject = localStream;
-      localVideo.classList.remove('screen-mode');
+      localVideo.classList.toggle('no-mirror', facingMode === 'environment');
       isSharingScreen = false;
-      shareScreenBtn.textContent = '🖥️ Поделиться экраном';
-      shareScreenBtn.classList.remove('active-toggle');
+      screenBtn.classList.remove('active');
     }
 
-    // Подменяем видеотрек в активном WebRTC-соединении без разрыва звонка
-    function replaceVideoTrack(newTrack) {
-      if (!currentCall || !currentCall.peerConnection) return;
-      const sender = currentCall.peerConnection.getSenders().find(s => s.track && s.track.kind === 'video');
-      if (sender) {
-        sender.replaceTrack(newTrack);
-      }
-    }
-
-    // 5. Управление микрофоном и камерой
-    toggleMicBtn.addEventListener('click', () => {
-      if (!localStream) return;
-      const audioTrack = localStream.getAudioTracks()[0];
-      if (audioTrack) {
-        audioTrack.enabled = !audioTrack.enabled;
-        toggleMicBtn.textContent = audioTrack.enabled ? '🎤 Микрофон: ВКЛ' : '🔇 Микрофон: ВЫКЛ';
-        toggleMicBtn.classList.toggle('danger', !audioTrack.enabled);
-      }
+    // Чат
+    chatBtn.addEventListener('click', () => {
+      chatDrawer.classList.toggle('open');
+      unreadBadge.classList.remove('show');
     });
+    closeChatBtn.addEventListener('click', () => chatDrawer.classList.remove('open'));
 
-    toggleCamBtn.addEventListener('click', () => {
-      if (!localStream) return;
-      const videoTrack = localStream.getVideoTracks()[0];
-      if (videoTrack) {
-        videoTrack.enabled = !videoTrack.enabled;
-        toggleCamBtn.textContent = videoTrack.enabled ? '📷 Камера: ВКЛ' : '🚫 Камера: ВЫКЛ';
-        toggleCamBtn.classList.toggle('danger', !videoTrack.enabled);
-      }
-    });
-
-    // 6. Отправка сообщений в чат
     chatForm.addEventListener('submit', (e) => {
       e.preventDefault();
       const text = msgInput.value.trim();
       if (!text) return;
-
-      addMessage(text, 'me');
-      if (dataConn && dataConn.open) {
-        dataConn.send({ type: 'chat', text });
-      }
+      addMsg(text, 'me');
+      if (sendChat) sendChat(text);
       msgInput.value = '';
     });
 
-    function addMessage(text, who) {
+    function addMsg(text, who) {
       const div = document.createElement('div');
       div.className = `msg ${who}`;
       div.textContent = text;
@@ -482,7 +669,7 @@
       messagesEl.scrollTop = messagesEl.scrollHeight;
     }
 
-    function addSystemMsg(text) {
+    function addSysMsg(text) {
       const div = document.createElement('div');
       div.className = 'msg sys';
       div.textContent = text;
@@ -490,20 +677,13 @@
       messagesEl.scrollTop = messagesEl.scrollHeight;
     }
 
-    function setOnlineStatus(isOnline) {
-      statusDot.classList.toggle('online', isOnline);
-      connStatus.textContent = isOnline ? 'На связи' : 'Не в сети';
-      connStatus.style.color = isOnline ? 'var(--success)' : 'var(--muted)';
-    }
-
-    copyBtn.addEventListener('click', () => {
-      navigator.clipboard.writeText(myIdEl.textContent);
-      copyBtn.textContent = 'Скопировано!';
-      setTimeout(() => copyBtn.textContent = 'Копировать', 1500);
+    // Выход из звонка
+    leaveBtn.addEventListener('click', () => {
+      if (room) room.leave();
+      if (localStream) localStream.getTracks().forEach(t => t.stop());
+      if (screenStream) screenStream.getTracks().forEach(t => t.stop());
+      location.reload();
     });
-
-    // Старт
-    initMedia().then(initPeer);
   </script>
 </body>
 </html>
